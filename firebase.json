@@ -1,0 +1,39 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "parkpilot-ai-1862f",
+          "appId": "1:1039032354108:android:ad891146d9d6c615488a39",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "parkpilot-ai-1862f",
+          "configurations": {
+            "android": "1:1039032354108:android:ad891146d9d6c615488a39",
+            "ios": "1:1039032354108:ios:f0ab6240eacef0ca488a39",
+            "macos": "1:1039032354108:ios:f0ab6240eacef0ca488a39",
+            "web": "1:1039032354108:web:5a48da7b50f50c4f488a39",
+            "windows": "1:1039032354108:web:2ece7b8e59b84eaa488a39"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}
