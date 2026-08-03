@@ -33,7 +33,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
-// ---------------- SEED DATA ----------------
+// ---------------- SEED DATA (clean reset: mostly free slots) ----------------
 
 Future<void> seedDatabase(BuildContext context) async {
   final cities = [
@@ -44,17 +44,26 @@ Future<void> seedDatabase(BuildContext context) async {
     {'city': 'Tirunelveli', 'name': 'Tirunelveli Main Parking', 'address': 'Tirunelveli', 'carPrice': 25.0, 'bikePrice': 10.0},
     {'city': 'Thoothukudi', 'name': 'Thoothukudi Port Parking', 'address': 'Thoothukudi', 'carPrice': 25.0, 'bikePrice': 10.0},
   ];
+
   final firestore = FirebaseFirestore.instance;
+
+  // Delete old lots + slots
   final existing = await firestore.collection('parking_lots').get();
-  if (existing.docs.isNotEmpty) {
-    for (var doc in existing.docs) {
-      final slots = await doc.reference.collection('slots').get();
-      for (var s in slots.docs) {
-        await s.reference.delete();
-      }
-      await doc.reference.delete();
+  for (var doc in existing.docs) {
+    final slots = await doc.reference.collection('slots').get();
+    for (var s in slots.docs) {
+      await s.reference.delete();
     }
+    await doc.reference.delete();
   }
+
+  // Delete old booking history
+  final oldBookings = await firestore.collection('bookings').get();
+  for (var b in oldBookings.docs) {
+    await b.reference.delete();
+  }
+
+  // Recreate cities with mostly free slots (only 2 occupied per city)
   for (var cityData in cities) {
     final lotRef = await firestore.collection('parking_lots').add({
       'name': cityData['name'],
@@ -65,17 +74,21 @@ Future<void> seedDatabase(BuildContext context) async {
       'basePrice': cityData['carPrice'],
       'totalSlots': 20,
     });
+
     final batch = firestore.batch();
     for (int i = 1; i <= 20; i++) {
       final slotType = i <= 10 ? 'car' : 'bike';
-      final slotStatus = (i % 4 == 0) ? 'occupied' : 'free';
+      final slotStatus = (i == 4 || i == 15) ? 'occupied' : 'free';
       final slotRef = lotRef.collection('slots').doc();
       batch.set(slotRef, {'slotNumber': 'A$i', 'type': slotType, 'status': slotStatus});
     }
     await batch.commit();
   }
+
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Database seeded! 6 cities, 20 slots each.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Reset complete! Clean slots + booking history cleared.')),
+    );
   }
 }
 
@@ -92,17 +105,17 @@ class LotsListScreen extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.cloud_upload),
-            tooltip: 'Seed Demo Data',
+            tooltip: 'Reset Demo Data',
             onPressed: () async {
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (context) => AlertDialog(
                   backgroundColor: const Color(0xFF161B22),
-                  title: const Text('Seed Database?'),
-                  content: const Text('This will replace all existing lots/slots with 6 demo cities (20 slots each). Continue?'),
+                  title: const Text('Reset Database?'),
+                  content: const Text('This clears all bookings and resets slots to mostly free (1-2 occupied per city). Continue?'),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-                    ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Seed')),
+                    ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reset')),
                   ],
                 ),
               );
@@ -382,7 +395,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Future<void> _pay() async {
     setState(() => _processing = true);
-    await Future.delayed(const Duration(seconds: 2)); // simulate payment gateway
+    await Future.delayed(const Duration(seconds: 2));
 
     final bookingRef = await FirebaseFirestore.instance.collection('bookings').add({
       'lotId': widget.lotId,
